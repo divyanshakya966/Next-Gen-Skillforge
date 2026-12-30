@@ -2,7 +2,7 @@
 
 Handbook for project admins of Next-Gen Skillforge — triage, reviews, conflict handling, and releases. Contributors should read [CONTRIBUTING.md](CONTRIBUTING.md) instead.
 
-Program context: this project participates in [Nexus Spring of Code (NSoC)](https://www.nsoc.in/) — most PRs come from program contributors during a fixed 45-day window, so timely, kind, and specific review matters.
+Program context: this project participates in [Social Winter of Code (SWoC)](https://www.swoc.in/) — most PRs come from program contributors during a fixed 45-day window, so timely, kind, and specific review matters.
 
 ## Contents
 
@@ -31,20 +31,20 @@ These live in GitHub **Settings** (not in the repo files):
 | Merge settings | Settings → General | Squash merges only; delete branch on merge; no merge commits/rebase merges |
 | Interaction limits | Settings → General → Moderation | Keep off normally; switch on during spam waves (limits activity to existing users for 24h/week) |
 | Discussions / Issues | Settings → General | Issues enabled; Discussions optional |
-| Labels | run `./scripts/setup-labels.sh` | Creates the full label taxonomy used by templates, labeler, and stale workflow |
+| Labels | Settings → Labels | Create/update the label taxonomy used by templates, labeler, and stale workflow |
 
-> Run `./scripts/setup-labels.sh` **before** merging any PR — the spam moderator and stale workflows reference labels (`spam`, `stale`, `NSOC'26 (WINTER EDITION)`) that must exist.
+> The spam moderator and stale workflows reference labels (`spam`, `stale`, `SWoC27`) that must exist in the repository settings.
 
 ## Triage
 
-Cadence: a quick pass daily during NSoC, 2–3 times a week otherwise.
+Cadence: a quick pass daily during SWoC, 2–3 times a week otherwise.
 
 **Issues**
 
 1. Reproduce bug reports (ask for a link/environment if missing). Apply `area/*` labels.
 2. Close duplicates with a comment linking the original (`duplicate`).
 3. Redirect questions to Discord (link in the issue form config).
-4. Mark actionable, self-contained issues `good first issue` — NSoC contributors filter on these.
+4. Mark actionable, self-contained issues `good first issue` — SWoC contributors filter on these.
 5. Seed issues you want done this cycle with `help wanted` and a clear acceptance checklist.
 6. If an issue has gone stale (no comment in 14 days during the program), ping the author once, then close with a friendly note that they can reopen.
 
@@ -55,11 +55,11 @@ Cadence: a quick pass daily during NSoC, 2–3 times a week otherwise.
 | Type | `bug`, `feature`, `docs`, `chore`, `dependencies`, `security` |
 | Difficulty | `Level 1` (docs/typos/small fixes), `Level 2` (UI/frontend: layouts, components, styling, pages), `Level 3` (core logic, data/session changes, complex features) |
 | Area | `area/frontend`, `area/worker`, `area/shared`, `area/tests`, `area/docs`, `area/ci` |
-| Program | `NSOC'26 (WINTER EDITION)`, `good first issue`, `help wanted` |
+| Program | `SWoC27`, `good first issue`, `help wanted` |
 | Workflow | `needs review`, `changes requested`, `blocked` |
 | Moderation | `spam` (auto-applied by Spam Moderation; issue/PR already auto-closed), `stale` (auto-applied by Stale), `ai-generated` (suspected bulk AI output) |
 
-When triaging: add `NSOC'26 (WINTER EDITION)` to every program issue/PR, a **Level** to every actionable issue (Level 1 first for newcomers), and `area/*` when the labeler missed it.
+When triaging: add `SWoC27` to every program issue/PR, a **Level** to every actionable issue (Level 1 first for newcomers), and `area/*` when the labeler missed it.
 
 Area labels are applied automatically on PRs by the `Labeler` workflow (`.github/labeler.yml`).
 
@@ -97,7 +97,7 @@ A good closing comment:
 
 ## Reviewing pull requests
 
-First pass within 2 working days during NSoC — slow reviews are the #1 reason contributors drop out.
+First pass within 2 working days during SWoC — slow reviews are the #1 reason contributors drop out.
 
 **Order of review**
 
@@ -170,7 +170,7 @@ Contributor-facing rebase instructions live in [CONTRIBUTING.md](CONTRIBUTING.md
 1. Do **not** discuss in public issues — use GitHub Security Advisories (see [SECURITY.md](SECURITY.md)).
 2. Acknowledge the report within 3 working days.
 3. Reproduce on a local `wrangler dev` setup, write a fix + regression test, deploy, then publish the advisory.
-4. If user data may be affected, disclose honestly in the advisory — this is an NSoC program project and trust is part of the score.
+4. If user data may be affected, disclose honestly in the advisory — this is an SWoC program project and trust is part of the score.
 
 ## Dependency upkeep
 

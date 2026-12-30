@@ -1,10 +1,10 @@
 # Contributing to Next-Gen Skillforge
 
-Thank you for your interest in contributing! This project is open to contributors from **[Nexus Spring of Code (NSoC)](https://www.nsoc.in/)** and the wider open source community.
+Thank you for your interest in contributing! This project is open to contributors from **[Social Winter of Code (SWoC)](https://www.swoc.in/)** and the wider open source community.
 
-## Nexus Spring of Code (NSoC)
+## Social Winter of Code (SWoC)
 
-This repository is a registered NSoC project. If you are participating in the program:
+This repository is a registered SWoC project. If you are participating in the program:
 
 - Every issue carries a difficulty label — pick by your comfort level:
   - **`Level 1`** — documentation, typo fixes, and other small work. Start here for your first PR.
@@ -13,7 +13,7 @@ This repository is a registered NSoC project. If you are participating in the pr
 - **`good first issue`** and **`help wanted`** mark the best starting points.
 - Reference the issue number in your PR (`Closes #123`) — it's required by CI, and program scoring links merges to issues.
 - Keep PRs small and focused; they get reviewed faster.
-- Questions? Use the [NSoC Discord](https://discord.gg/bZ47fac2jn) or the issue thread — not DMs.
+- Questions? Use the [SWoC Discord](https://discord.gg/eHkSQYnamb) or the issue thread — not DMs.
 - Read the [Code of Conduct](CODE_OF_CONDUCT.md) before participating.
 
 ## Architecture
@@ -150,7 +150,7 @@ If AI wrote it, verify it, test it, and be ready to defend it in review. Maintai
 
 ## Review Process
 
-1. A maintainer reviews within ~2 working days during NSoC.
+1. A maintainer reviews within ~2 working days during SWoC.
 2. Expect either an approval, or specific change requests — prefix `nit:` comments are optional polish.
 3. Push fixes to the same branch (do not open a new PR); CI re-runs automatically.
 4. Squash merge by a maintainer once approved and green.

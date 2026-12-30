@@ -1,7 +1,7 @@
 name: Spam Moderation
 
 # Flags and closes high-confidence spam on new issues/PRs.
-# Deliberately conservative: NSoC contributors are new accounts, so account age
+# Deliberately conservative: SWoC contributors are new accounts, so account age
 # alone never triggers action — there must ALSO be spam signals.
 
 on:
@@ -37,7 +37,7 @@ jobs:
             }
             if (item.user.type === 'Bot') return;
 
-            // Account age check (spam bots are usually hours/days old; NSoC signups are older)
+            // Account age check (spam bots are usually hours/days old; SWoC signups are older)
             const createdAt = new Date(item.user.created_at);
             const accountAgeDays = (Date.now() - createdAt.getTime()) / 86400000;
 

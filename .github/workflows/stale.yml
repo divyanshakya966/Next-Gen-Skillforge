@@ -1,7 +1,7 @@
 name: Stale
 
 # Marks inactive issues/PRs after 21 days, closes them 7 days later.
-# Program-critical labels are exempt so NSoC work is never auto-closed.
+# Program-critical labels are exempt so SWoC work is never auto-closed.
 
 on:
   schedule:
@@ -27,7 +27,7 @@ jobs:
           stale-issue-message: >
             This issue has been marked stale (21 days of inactivity).
             A maintainer will close it in 7 days unless there is new activity.
-            NSoC contributors: comment if you are still working on it.
+            SWoC contributors: comment if you are still working on it.
           close-issue-message: >
             Closing due to inactivity. Feel free to reopen or open a new issue
             if this is still relevant.
@@ -42,8 +42,8 @@ jobs:
           days-before-close: 7
           stale-issue-label: 'stale'
           stale-pr-label: 'stale'
-          exempt-issue-labels: 'good first issue,help wanted,NSOC''26 (WINTER EDITION),blocked,security'
-          exempt-pr-labels: 'dependencies,blocked,NSOC''26 (WINTER EDITION)'
+          exempt-issue-labels: 'good first issue,help wanted,SWoC27,blocked,security'
+          exempt-pr-labels: 'dependencies,blocked,SWoC27'
           exempt-all-milestones: true
           operations-per-run: 60
           remove-stale-when-updated: true

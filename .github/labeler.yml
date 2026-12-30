@@ -1,5 +1,5 @@
 # Auto-applied PR labels based on changed paths (actions/labeler v5 schema).
-# Run scripts/setup-labels.sh once so these labels exist.
+# Ensure these labels exist in repository settings.
 
 'area/frontend':
   - changed-files:

@@ -203,7 +203,7 @@ Tests cover session encryption/cookie handling, link/sanitization validation, an
 
 ## Contributing
 
-We welcome contributions, including from **[Nexus Spring of Code (NSoC)](https://www.nsoc.in/)** participants!
+We welcome contributions, including from **[Social Winter of Code (SWoC)](https://www.swoc.in/)** participants!
 
 - New contributors: start with the [Contributing Guide](CONTRIBUTING.md) — setup, branch/commit conventions, rebase workflow, and what reviewers expect.
 - Found a bug or have an idea? [Open an issue](https://github.com/divyanshakya966/Next-Gen-Skillforge/issues/new/choose) using the templates.
