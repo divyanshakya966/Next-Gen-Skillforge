@@ -91,7 +91,9 @@ next-gen-skillforge/
 │       └── report.ts
 ├── public/              # Static assets
 ├── schema.sql           # D1 schema (users table)
-├── wrangler.toml        # Worker configuration (API + assets + KV + D1 bindings)
+├── scripts/             # Maintainer deploy wrapper (scripts/deploy.mjs)
+├── wrangler.toml        # Public Worker config (local dev, placeholder resource IDs)
+├── wrangler.production.toml.example  # Template for maintainer-only production config
 ├── next.config.mjs      # Next.js config (static export)
 ├── vitest.config.ts     # Test configuration
 └── package.json
@@ -102,8 +104,8 @@ next-gen-skillforge/
 ### Prerequisites
 
 - Node.js v22+
-- Wrangler CLI (`npm install -g wrangler`)
-- Cloudflare account
+- Wrangler CLI (installed automatically by `npm ci` as a dev dependency)
+- No Cloudflare account or `wrangler login` is needed for local development
 
 ### Setup
 
@@ -111,26 +113,12 @@ next-gen-skillforge/
 # Install dependencies
 npm ci
 
-# Authenticate with Cloudflare
-npx wrangler login
+# Optional: local Worker secrets (never commit .dev.vars)
+cp .dev.vars.example .dev.vars
+# At minimum set SESSION_SECRET (>= 32 characters, e.g. `openssl rand -hex 32`)
 
-# Create the KV namespace (one-time)
-npx wrangler kv:namespace create "SESSION_KV"
-# Add the returned ID to wrangler.toml under [[kv_namespaces]] id
-
-# Create the D1 database (one-time) and apply the schema
-npx wrangler d1 create NEXT_GEN_SKILLFORGE_DB
-# Add the returned database_id to wrangler.toml under [[d1_databases]]
-npx wrangler d1 execute NEXT_GEN_SKILLFORGE_DB --file=./schema.sql
+# Optional: apply the D1 schema to the local database
 npx wrangler d1 execute NEXT_GEN_SKILLFORGE_DB --local --file=./schema.sql
-
-# Set the session secret (one-time)
-npx wrangler secret put SESSION_SECRET
-# Value must be at least 32 characters
-
-# Optional: enable AI enrichment (any one provider)
-# Copy .dev.vars.example to .dev.vars for local development, or use
-# `npx wrangler secret put OPENAI_API_KEY` (etc.) in production.
 
 # Full local app: build the frontend, then serve UI + API together (port 8787)
 npm run build
@@ -141,17 +129,20 @@ npm run dev:worker
 npm run dev
 ```
 
-`wrangler dev` serves the static export from `out/` and the Hono API on the same origin, so the whole app works at `http://localhost:8787`. The frontend uses relative `/api/...` paths, so no environment variables are required for local development. When using `npm run dev` on port 3000, `next.config.mjs` proxies `/api/*` to `http://localhost:8787` (override with `DEV_API_ORIGIN`); this proxy is never enabled in production builds.
+`npm run dev:worker` runs `wrangler dev --local`. It serves the static export from `out/` and the Hono API on the same origin, so the whole app works at `http://localhost:8787` using local Miniflare storage in `.wrangler/state` (gitignored) and the placeholder resource IDs in the public `wrangler.toml`. The frontend uses relative `/api/...` paths, so no environment variables are required for local development. When using `npm run dev` on port 3000, `next.config.mjs` proxies `/api/*` to `http://localhost:8787` (override with `DEV_API_ORIGIN`); this proxy is never enabled in production builds.
+
+> **Contributors:** stay on `--local` commands. Do not run `npm run deploy`, `wrangler dev --remote`, or `wrangler d1 execute --remote` — those target production and require the maintainer-only `wrangler.production.toml`.
 
 ### Available Scripts
 
 | Script | Description |
 |--------|-------------|
 | `npm run dev` | Start Next.js dev server on port 3000; proxies `/api/*` to the Worker in development, so `npm run dev:worker` must also be running |
-| `npm run dev:worker` | Serve UI + API locally with wrangler (port 8787) |
+| `npm run dev:worker` | Serve UI + API locally with `wrangler dev --local` (port 8787) |
 | `npm run build` | Build Next.js static export (`out/`) |
 | `npm run build:cf` | Alias of `npm run build` |
-| `npm run deploy` | Deploy Worker (API + static assets) to Cloudflare |
+| `npm run deploy` | Maintainer-only: deploy Worker to Cloudflare using `wrangler.production.toml` |
+| `npm run deploy:dry-run` | Maintainer-only: build/validate deployment without uploading |
 | `npm run lint` | Run ESLint |
 | `npm run typecheck` | Run TypeScript type check |
 | `npm run test` | Run Vitest test suite |
@@ -176,13 +167,18 @@ Additional automation on PRs and issues:
 - **Labeler** — applies `area/*` labels based on changed paths
 - **Dependabot** — weekly npm and GitHub Actions update PRs
 
-Deployment is done manually with `npm run deploy` (requires `wrangler login`).
+Deployment is done manually by maintainers with `npm run deploy` (requires `wrangler login` on the maintainer's machine and the gitignored `wrangler.production.toml`).
 
-## Deployment
+## Deployment (maintainers only)
 
-The app is deployed as a single Cloudflare Worker (Hono API + static frontend):
+The app is deployed as a single Cloudflare Worker (Hono API + static frontend). Production resource IDs are kept out of the public `wrangler.toml`:
 
-1. One-time setup: create the `SESSION_KV` namespace and set `SESSION_SECRET` (see Setup above).
+1. One-time setup on your machine:
+   - `npx wrangler login`
+   - Create the KV namespace and D1 database (see `wrangler.production.toml.example` for commands).
+   - `cp wrangler.production.toml.example wrangler.production.toml` and fill in the production IDs (gitignored — never commit it).
+   - Apply the schema remotely: `npx wrangler d1 execute NEXT_GEN_SKILLFORGE_DB -c wrangler.production.toml --remote --file=./schema.sql`.
+   - Set production secrets: `npx wrangler secret put SESSION_SECRET -c wrangler.production.toml` (and optional AI provider keys).
 2. Build and deploy:
 
 ```bash
@@ -190,7 +186,24 @@ npm run build
 npm run deploy
 ```
 
-`wrangler deploy` uploads the Worker code and the contents of `out/` (Workers Assets). The Worker routes `/api/*` to Hono and serves everything else from the static export.
+`npm run deploy` runs `wrangler deploy -c wrangler.production.toml` via `scripts/deploy.mjs`, which refuses to run if no production config or CI resource IDs are available. It uploads the Worker code and the contents of `out/` (Workers Assets). The Worker routes `/api/*` to Hono and serves everything else from the static export.
+
+### Cloudflare Workers Builds (CI)
+
+The repository is connected to Cloudflare Workers Builds with:
+
+- **Build command:** `npm run build`
+- **Deploy command:** `npm run deploy`
+- **Root directory:** `/`
+
+Because `wrangler.production.toml` is gitignored, the CI deploy script reads the production IDs from environment variables configured in the Worker's **Build variables and secrets**:
+
+| Variable | Value |
+|----------|-------|
+| `PROD_KV_NAMESPACE_ID` | Production KV namespace ID (32 hex chars) |
+| `PROD_D1_DATABASE_ID` | Production D1 database UUID |
+
+When these are present, `scripts/deploy.mjs` generates a temporary `wrangler.production.toml` from the public `wrangler.toml`, deploys, and deletes it. Cloudflare supplies its own API token/account context automatically; do not add credentials to the repo.
 
 ## Testing
 

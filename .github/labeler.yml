@@ -16,6 +16,8 @@
       - any-glob-to-any-file:
           - 'src/**'
           - 'wrangler.toml'
+          - 'wrangler.production.toml.example'
+          - 'scripts/**'
           - '.wranglerignore'
 
 'area/shared':

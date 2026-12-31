@@ -1,3 +1,8 @@
+# Public/local-development configuration. It contains placeholder resource IDs
+# so contributors can run everything locally without touching production.
+# Production Cloudflare IDs live in `wrangler.production.toml` (gitignored)
+# and are only used by `npm run deploy` — copy `wrangler.production.toml.example`
+# to create it (maintainers only).
 name = "next-gen-skillforge"
 compatibility_date = "2024-11-01"
 main = "src/index.ts"
@@ -5,14 +10,16 @@ main = "src/index.ts"
 [observability]
 enabled = true
 
+# Placeholder IDs: `wrangler dev --local` (default) uses local Miniflare
+# storage in `.wrangler/state` and never contacts Cloudflare.
 [[kv_namespaces]]
 binding = "SESSION_KV"
-id = "5773a2d63e6d49c0848b25db2f2762d5"
+id = "00000000000000000000000000000000"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "NEXT_GEN_SKILLFORGE_DB"
-database_id = "700bb905-4a16-439d-a932-a4279f5e2908"
+database_id = "00000000-0000-0000-0000-000000000000"
 
 [assets]
 directory = "out"

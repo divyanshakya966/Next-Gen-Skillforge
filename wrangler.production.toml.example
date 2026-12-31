@@ -1,0 +1,41 @@
+# Production Wrangler configuration — MAINTAINERS ONLY.
+#
+# Local deploys: copy this file to `wrangler.production.toml` (gitignored) and
+# replace the placeholder resource IDs with your production Cloudflare IDs:
+#
+#   cp wrangler.production.toml.example wrangler.production.toml
+#
+# CI deploys (Cloudflare Workers Builds): do NOT commit this file. Set the
+# build environment variables `PROD_KV_NAMESPACE_ID` and
+# `PROD_D1_DATABASE_ID` instead — `scripts/deploy.mjs` generates a temporary
+# production config from `wrangler.toml` for the deploy and removes it after.
+#
+# One-time resource setup (requires `npx wrangler login`):
+#
+#   npx wrangler kv namespace create "SESSION_KV"
+#   npx wrangler d1 create NEXT_GEN_SKILLFORGE_DB
+#   npx wrangler d1 execute NEXT_GEN_SKILLFORGE_DB -c wrangler.production.toml \
+#     --remote --file=./schema.sql
+#   npx wrangler secret put SESSION_SECRET -c wrangler.production.toml
+#
+# NEVER commit `wrangler.production.toml` — it is gitignored and should contain
+# only resource identifiers, never API tokens or secrets.
+name = "next-gen-skillforge"
+compatibility_date = "2024-11-01"
+main = "src/index.ts"
+
+[observability]
+enabled = true
+
+[[kv_namespaces]]
+binding = "SESSION_KV"
+id = "REPLACE_WITH_PRODUCTION_KV_NAMESPACE_ID"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "NEXT_GEN_SKILLFORGE_DB"
+database_id = "REPLACE_WITH_PRODUCTION_D1_DATABASE_ID"
+
+[assets]
+directory = "out"
+not_found_handling = "404-page"

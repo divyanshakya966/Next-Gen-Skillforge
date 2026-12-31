@@ -1,6 +1,6 @@
 # Copy this file to `.dev.vars` for local Worker development (`wrangler dev`).
 # NEVER commit `.dev.vars` — it is gitignored and must stay that way.
-# Production secrets go in Worker secrets: `npx wrangler secret put <NAME>`
+# Production secrets go in Worker secrets: `npx wrangler secret put <NAME> -c wrangler.production.toml`
 
 # Required: session encryption (>= 32 characters, generate with: openssl rand -hex 32)
 SESSION_SECRET=

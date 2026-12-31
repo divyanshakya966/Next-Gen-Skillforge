@@ -46,13 +46,16 @@ This repository is a registered SWoC project. If you are participating in the pr
    npm ci
    ```
 
-5. Authenticate with Cloudflare (for local Worker development):
+5. Optional: local Worker development needs **no Cloudflare account or login**. `npm run dev:worker` runs `wrangler dev --local`, which uses local Miniflare storage in `.wrangler/state` (gitignored) and the placeholder IDs in the public `wrangler.toml`:
 
    ```bash
-   npx wrangler login
+   npm run build
+   npm run dev:worker   # local UI + API on http://localhost:8787
    ```
 
    For local Worker secrets, copy `.dev.vars.example` to `.dev.vars` and fill in values (this file is gitignored — never commit it).
+
+   **Do not run `npm run deploy`, `wrangler dev --remote`, or `wrangler d1 execute --remote`** — those target production and are maintainer-only. `npm run deploy` requires either a gitignored `wrangler.production.toml` or maintainer CI environment variables, neither of which you will have.
 
 6. Make your changes.
 

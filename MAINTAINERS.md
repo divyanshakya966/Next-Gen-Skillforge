@@ -159,11 +159,11 @@ Contributor-facing rebase instructions live in [CONTRIBUTING.md](CONTRIBUTING.md
   ```bash
   npm ci
   npm run lint && npm run typecheck && npm run test && npm run build
-  npm run deploy        # wrangler deploy: uploads Worker + out/ assets
+  npm run deploy        # wrangler deploy -c wrangler.production.toml (uploads Worker + out/ assets)
   ```
 
-  Verify the deployed URL after deploying, and comment on the related issue that it shipped.
-- **Secrets rotation:** if a secret leaks, rotate it in the Cloudflare dashboard / `wrangler secret put`, then follow [SECURITY.md](SECURITY.md).
+  `npm run deploy` requires the gitignored `wrangler.production.toml` on your machine (copy it from `wrangler.production.toml.example` and fill in the production IDs). Cloudflare Workers Builds CI deploys via `npm run build` + `npm run deploy`, reading `PROD_KV_NAMESPACE_ID` and `PROD_D1_DATABASE_ID` from the Worker's build environment variables instead. The public `wrangler.toml` only has placeholder IDs for local development, so contributors cannot accidentally deploy to production. Verify the deployed URL after deploying, and comment on the related issue that it shipped.
+- **Secrets rotation:** if a secret leaks, rotate it in the Cloudflare dashboard / `wrangler secret put <NAME> -c wrangler.production.toml`, then follow [SECURITY.md](SECURITY.md).
 
 ## Security incidents
 

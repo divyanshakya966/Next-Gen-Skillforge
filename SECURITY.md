@@ -57,8 +57,8 @@ Only the latest deployment of `main` is supported. Security fixes are applied to
 
 ## Secret Handling Best Practices (for contributors)
 
-- Never commit `.dev.vars`, `.env*` files, API keys, or `SESSION_SECRET` values. `.dev.vars` and `.env*` are gitignored — keep it that way.
-- Use [`.dev.vars.example`](.dev.vars.example) as the template for local Worker secrets.
-- Use `wrangler secret put SESSION_SECRET` (not config files) for production secrets.
+- Never commit `.dev.vars`, `.env*` files, `wrangler.production.toml`, API keys, or `SESSION_SECRET` values. Those files are gitignored — keep it that way.
+- Use [`.dev.vars.example`](.dev.vars.example) as the template for local Worker secrets and [`wrangler.production.toml.example`](wrangler.production.toml.example) for maintainer deployment config.
+- Use `wrangler secret put SESSION_SECRET -c wrangler.production.toml` (not config files) for production secrets.
 - Never log request bodies, cookies, or AI provider API keys.
 - If you accidentally commit a secret, rotate it immediately and follow the reporting channel above.

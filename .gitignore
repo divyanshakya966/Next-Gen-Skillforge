@@ -11,6 +11,8 @@ dist/
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
+# Production Wrangler config (maintainers only; contains account resource IDs)
+wrangler.production.toml
 *.pem
 *.key
 .DS_Store
