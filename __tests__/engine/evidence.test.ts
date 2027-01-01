@@ -1,14 +1,19 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { runAnalysis } from '../../src/engine';
-import {
-  MAX_EVIDENCE_PER_SKILL,
-  MAX_EVIDENCE_PER_SOURCE,
-  MAX_EXCERPT_CHARS,
-  withEvidence,
-} from '../../src/engine/evidence';
+import { MAX_EVIDENCE_PER_SOURCE, withEvidence } from '../../src/engine/evidence';
 import type { ScrapedSource } from '../../src/engine/scrape';
-import { detectSkills, skillId } from '../../src/engine/skills';
-import { isUserProfile, sanitizeAnalysis } from '../../src/validate';
+import { detectSkills, findSkillMention, skillId } from '../../src/engine/skills';
+import {
+  isSkillDataArray,
+  isUserProfile,
+  MAX_EVIDENCE_PER_SKILL,
+  MAX_EXCERPT_CHARS,
+  MAX_LABEL_CHARS,
+  MAX_TAG_CHARS,
+  MAX_TAGS,
+  MAX_URL_CHARS,
+  sanitizeAnalysis,
+} from '../../src/validate';
 import type { Env } from '../../src/session';
 import type { SkillData, UserProfile } from '../../lib/types';
 
@@ -143,6 +148,34 @@ describe('adapter evidence capture', () => {
   });
 });
 
+describe('AI path', () => {
+  it('finds evidence and stable ids for aliased names', async () => {
+    const names = ['React.js', 'Node.js', 'PostgreSQL', 'Mongo', 'C#'];
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      if (input !== 'https://api.openai.com/v1/chat/completions') throw new Error(`unexpected request: ${input}`);
+      const content = JSON.stringify({
+        technicalSkills: names.map((name) => ({ name, score: 80 })),
+        softSkills: [],
+      });
+      return Response.json({ choices: [{ message: { content } }] });
+    }));
+
+    const { profile, engine } = await runAnalysis({ ...env, OPENAI_API_KEY: 'test' }, {
+      links: {},
+      resumeText: 'Built a React app on Node with Postgres, MongoDB and a C# service.',
+    });
+
+    expect(engine).toBe('ai');
+    expect(profile.technicalSkills.map((s) => [s.skill, s.id, s.evidence!.length])).toEqual([
+      ['React.js', 'react', 1],
+      ['Node.js', 'node-js', 1],
+      ['PostgreSQL', 'sql', 1],
+      ['Mongo', 'mongodb', 1],
+      ['C#', 'c-sharp-net', 1],
+    ]);
+  });
+});
+
 describe('evidence bounds', () => {
   const long = `${'filler '.repeat(400)}React ${'filler '.repeat(400)}`;
   const sources: ScrapedSource[] = ['a', 'b', 'c', 'd'].map((source) => ({
@@ -172,6 +205,29 @@ describe('evidence bounds', () => {
   it('does not depend on the order sources finished fetching', () => {
     const [reversed] = withEvidence(detectSkills('React').technical, 'technical', [...sources].reverse());
     expect(reversed).toEqual(react);
+  });
+
+  it('clips every adapter field to what validation accepts', () => {
+    const huge = 'x'.repeat(1000);
+    const item = {
+      kind: 'artifact' as const,
+      text: 'React',
+      title: huge,
+      url: `https://x.example/${huge}`,
+      observedAt: huge,
+      tags: Array(20).fill(huge),
+      repo: {
+        name: huge, description: huge, language: huge,
+        topics: Array(20).fill(huge), fork: false, stars: 1, forks: 1,
+      },
+    };
+    const [skill] = withEvidence(detectSkills('React').technical, 'technical', [
+      { source: 'github', url: '', title: '', text: '', items: [item] },
+    ]);
+
+    expect(skill.evidence![0].repo!.language).toHaveLength(MAX_LABEL_CHARS);
+    expect(skill.evidence![0].observedAt).toHaveLength(MAX_LABEL_CHARS);
+    expect(isSkillDataArray([{ skill: 'React', value: 1, fullMark: 100, evidence: skill.evidence }])).toBe(true);
   });
 });
 
@@ -210,12 +266,29 @@ describe('skillId', () => {
     expect(['CICD', 'C.NET', 'Vue.js', 'node.js'].map(skillId)).toEqual(['ci-cd', 'c-sharp-net', 'vue', 'node-js']);
   });
 
+  it.each([
+    ['React.js', 'React'],
+    ['Node', 'Node.js'],
+    ['PostgreSQL', 'SQL'],
+    ['Mongo', 'MongoDB'],
+    ['C#', 'C#/.NET'],
+  ])('gives the alias %s the id of %s', (alias, canonical) => {
+    expect(skillId(alias)).toBe(skillId(canonical));
+    expect(findSkillMention(`A ${alias} app`, alias, 'technical')).toBe(2);
+  });
+
+  it('prefers a dictionary name over another skill\'s alias', () => {
+    expect(skillId('Pandas')).toBe('pandas');
+  });
+
   it('does not confuse C with C# or C++', () => {
-    expect(['C', 'C#', 'C++'].map(skillId)).toEqual(['c', 'c-sharp', 'c-plus-plus']);
+    expect(['C', 'C#', 'C++'].map(skillId)).toEqual(['c', 'c-sharp-net', 'c-plus-plus']);
   });
 });
 
 describe('stored profiles', () => {
+  const record = { source: 'github', kind: 'artifact', excerpt: 'x' };
+  const bareRepo = { name: 'app', topics: [], fork: false, stars: 0, forks: 0 };
   const profile = (skill: Record<string, unknown>) => ({
     links: { github: '', linkedin: '', resume: '', twitter: '', portfolio: '', devto: '' },
     technicalSkills: [{ skill: 'React', value: 94, fullMark: 100, ...skill }],
@@ -228,16 +301,41 @@ describe('stored profiles', () => {
     learningPath: [],
   });
 
+  it('accepts evidence at the limits', () => {
+    expect(isUserProfile(profile({
+      evidence: Array(MAX_EVIDENCE_PER_SKILL).fill({
+        ...record, excerpt: 'x'.repeat(MAX_EXCERPT_CHARS), repo: bareRepo,
+      }),
+    }))).toBe(true);
+  });
+
   it('still accepts a profile saved before evidence existed', () => {
     const legacy = profile({});
     expect(sanitizeAnalysis({ signature: 's', profile: legacy })?.profile).toEqual(legacy);
   });
 
-  it.each([
+  it.each<[string, Record<string, unknown>]>([
     ['a script link', { evidence: [{ source: 'github', kind: 'artifact', excerpt: 'x', url: 'javascript:alert(1)' }] }],
     ['an unknown kind', { evidence: [{ source: 'github', kind: 'proof', excerpt: 'x' }] }],
     ['evidence that is not a list', { evidence: 'x' }],
     ['a bad category', { category: 'other' }],
+    ['too many records', { evidence: Array(MAX_EVIDENCE_PER_SKILL + 1).fill(record) }],
+    ...Object.entries({
+      'a long source': { source: 'x'.repeat(MAX_LABEL_CHARS + 1) },
+      'a long excerpt': { excerpt: 'x'.repeat(MAX_EXCERPT_CHARS + 1) },
+      'a long title': { title: 'x'.repeat(MAX_LABEL_CHARS + 1) },
+      'a long URL': { url: `https://x.example/${'x'.repeat(MAX_URL_CHARS)}` },
+      'a long date': { observedAt: 'x'.repeat(MAX_LABEL_CHARS + 1) },
+      'too many tags': { tags: Array(MAX_TAGS + 1).fill('x') },
+      'a long tag': { tags: ['x'.repeat(MAX_TAG_CHARS + 1)] },
+    }).map(([label, field]): [string, Record<string, unknown>] => [label, { evidence: [{ ...record, ...field }] }]),
+    ...Object.entries({
+      'a long repo name': { name: 'x'.repeat(MAX_LABEL_CHARS + 1) },
+      'a long repo description': { description: 'x'.repeat(MAX_LABEL_CHARS + 1) },
+      'a long repo language': { language: 'x'.repeat(MAX_LABEL_CHARS + 1) },
+      'too many topics': { topics: Array(MAX_TAGS + 1).fill('x') },
+      'a long topic': { topics: ['x'.repeat(MAX_TAG_CHARS + 1)] },
+    }).map(([label, field]): [string, Record<string, unknown>] => [label, { evidence: [{ ...record, repo: { ...bareRepo, ...field } }] }]),
   ])('rejects %s', (_, skill) => {
     expect(isUserProfile(profile(skill))).toBe(false);
   });

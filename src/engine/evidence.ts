@@ -1,21 +1,24 @@
 import type { SkillCategory, SkillEvidence } from '../../lib/types';
-import { isHttpUrl } from '../validate';
+import {
+  isHttpUrl,
+  MAX_EVIDENCE_PER_SKILL,
+  MAX_EXCERPT_CHARS,
+  MAX_LABEL_CHARS,
+  MAX_TAG_CHARS,
+  MAX_TAGS,
+  MAX_URL_CHARS,
+} from '../validate';
 import type { ScrapedSource, SourceItem } from './scrape';
 import { findSkillMention, type DetectedSkill } from './skills';
 
 // Every analysis is stored up to eleven times (current plus history), so
-// records and their fields are bounded.
-export const MAX_EVIDENCE_PER_SKILL = 4;
+// records and their fields are bounded (limits in ../validate).
 export const MAX_EVIDENCE_PER_SOURCE = 2;
-export const MAX_EXCERPT_CHARS = 160;
-const MAX_LABEL_CHARS = 80;
-const MAX_URL_CHARS = 300;
-const MAX_TAGS = 5;
 
 const clip = (value: string, max = MAX_LABEL_CHARS) =>
   value.length > max ? `${value.slice(0, max - 1)}…` : value;
 
-const clipList = (values: string[]) => values.slice(0, MAX_TAGS).map((v) => clip(v, 30));
+const clipList = (values: string[]) => values.slice(0, MAX_TAGS).map((v) => clip(v, MAX_TAG_CHARS));
 
 function excerptAround(text: string, at: number): string {
   const room = MAX_EXCERPT_CHARS - 2;
@@ -27,17 +30,18 @@ function excerptAround(text: string, at: number): string {
 function toEvidence(source: string, item: SourceItem, at: number): SkillEvidence {
   const { text, kind, title, url, observedAt, tags, repo } = item;
   return {
-    source,
+    source: clip(source),
     kind,
     excerpt: excerptAround(text, at),
     ...(title && { title: clip(title) }),
     ...(isHttpUrl(url) && url.length <= MAX_URL_CHARS && { url }),
-    ...(observedAt && { observedAt }),
+    ...(observedAt && { observedAt: clip(observedAt) }),
     ...(tags?.length && { tags: clipList(tags) }),
     ...(repo && {
       repo: {
         ...repo,
         name: clip(repo.name),
+        language: clip(repo.language ?? ''),
         description: clip(repo.description ?? ''),
         topics: clipList(repo.topics),
       },

@@ -63,8 +63,8 @@ function normalizeSkillName(name: string): string {
   return name
     .trim()
     .replace(/\s+/g, ' ')
-    .replace(/[^a-zA-Z0-9 ._+-]/g, '')
-    .replace(/\bjs\b/i, 'JavaScript')
+    .replace(/[^a-zA-Z0-9 ._+#-]/g, '')
+    .replace(/(?<!\.)\bjs\b/i, 'JavaScript') // not the "js" in "Node.js"
     .replace(/\bts\b/i, 'TypeScript')
     .replace(/\breactjs\b/i, 'React')
     .replace(/\bvuejs\b/i, 'Vue.js')

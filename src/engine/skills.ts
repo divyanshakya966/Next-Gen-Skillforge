@@ -87,7 +87,7 @@ function countOccurrences(haystack: string, needle: string): number {
 
 /** Position of the first keyword for a dictionary skill in `text`, or -1. */
 export function findSkillMention(text: string, name: string, category: 'technical' | 'soft'): number {
-  const aliases = (category === 'technical' ? TECHNICAL_KEYWORDS : SOFT_KEYWORDS)[name] ?? [];
+  const aliases = (category === 'technical' ? TECHNICAL_KEYWORDS : SOFT_KEYWORDS)[canonicalName(name)] ?? [];
   const lower = ` ${text.toLowerCase()} `;
   let first = -1;
   for (const alias of aliases) {
@@ -102,16 +102,25 @@ export function findSkillMention(text: string, name: string, category: 'technica
 
 const idKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9+]/g, '');
 
-// The AI path rewrites some names (drops "#" and "/", turns "vuejs" into
-// "Vue.js"), so ids are looked up by a punctuation-free key first.
-const CANONICAL_BY_KEY = new Map(
-  [...Object.keys(TECHNICAL_KEYWORDS), ...Object.keys(SOFT_KEYWORDS)].map((name) => [idKey(name), name]),
+const DICTIONARY = Object.entries({ ...TECHNICAL_KEYWORDS, ...SOFT_KEYWORDS });
+
+const CANONICAL_BY_ALIAS = new Map(
+  DICTIONARY.flatMap(([name, aliases]) => aliases.map((alias) => [alias.trim(), name])),
 );
-CANONICAL_BY_KEY.set('vuejs', 'Vue');
+
+// The AI path drops "/" from names such as "CI/CD", so dictionary names are
+// also looked up by a punctuation-free key. They win over aliases ("Pandas" is
+// also listed under Python).
+const CANONICAL_BY_KEY = new Map(DICTIONARY.map(([name]) => [idKey(name), name]));
+
+/** Dictionary name for any spelling of a skill; unknown names come back as is. */
+function canonicalName(name: string): string {
+  return CANONICAL_BY_KEY.get(idKey(name)) ?? CANONICAL_BY_ALIAS.get(name.trim().toLowerCase()) ?? name;
+}
 
 /** Stable slug for a skill name. Changing an existing id breaks stored profiles. */
 export function skillId(name: string): string {
-  return (CANONICAL_BY_KEY.get(idKey(name)) ?? name)
+  return canonicalName(name)
     .toLowerCase()
     .replace(/\+/g, '-plus')
     .replace(/#/g, '-sharp')
