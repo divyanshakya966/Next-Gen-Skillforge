@@ -1,10 +1,18 @@
 import type { SocialLinks } from '../types';
+import type { SkillEvidence } from '../../lib/types';
+
+/** One quotable unit inside a source: a repo, an article, a bio. */
+export interface SourceItem extends Omit<SkillEvidence, 'source' | 'excerpt'> {
+  text: string;
+}
 
 export interface ScrapedSource {
   source: string;
   url: string;
   title: string;
   text: string;
+  /** Without items the whole text is quoted as a single claim. */
+  items?: SourceItem[];
 }
 
 export interface ScrapeWarning {
@@ -101,11 +109,39 @@ async function scrapeGitHub(url: string): Promise<ScrapedSource> {
     ...repoParts,
   ];
 
+  const items: SourceItem[] = repos.slice(0, 40).map((repo) => {
+    const name = String(repo.name ?? '');
+    const description = String(repo.description ?? '');
+    const language = String(repo.language ?? '');
+    const topics = Array.isArray(repo.topics) ? repo.topics.map(String) : [];
+    const fork = Boolean(repo.fork);
+    return {
+      kind: fork ? 'activity' : 'artifact',
+      text: [name, description, language, topics.join(' ')].filter(Boolean).join('. '),
+      title: name,
+      url: String(repo.html_url ?? ''),
+      observedAt: String(repo.pushed_at ?? repo.updated_at ?? ''),
+      repo: {
+        name,
+        description,
+        language,
+        topics,
+        fork,
+        stars: Number(repo.stargazers_count ?? 0),
+        forks: Number(repo.forks_count ?? 0),
+      },
+    };
+  });
+  if (profile.bio) {
+    items.push({ kind: 'claim', text: String(profile.bio), title: 'GitHub bio', url });
+  }
+
   return {
     source: 'github',
     url,
     title: String(profile.name ?? username),
     text: parts.filter(Boolean).join('. '),
+    items,
   };
 }
 
@@ -128,6 +164,18 @@ async function scrapeDevTo(url: string): Promise<ScrapedSource> {
     url,
     title: `${username} on Dev.to`,
     text: `Technical writing and articles. ${parts.join('. ')}`,
+    items: articles.map((article) => {
+      const title = String(article.title ?? '');
+      const tags = Array.isArray(article.tag_list) ? article.tag_list.map(String) : [];
+      return {
+        kind: 'writing',
+        text: [title, tags.join(' '), String(article.description ?? '')].filter(Boolean).join('. '),
+        title,
+        tags,
+        url: String(article.url ?? ''),
+        observedAt: String(article.published_at ?? ''),
+      };
+    }),
   };
 }
 

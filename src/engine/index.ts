@@ -3,6 +3,7 @@ import type { Env } from '../session';
 import { isUserProfile, normalizeLinks } from '../validate';
 import type { SocialLinks, UserProfile } from '../../lib/types';
 import { buildProfile, detectFocusArea, type FocusArea } from './build';
+import { withEvidence } from './evidence';
 import { buildProfileText, collectSources, type ScrapeWarning } from './scrape';
 import { mergeDetected, type DetectedSkill } from './skills';
 
@@ -60,8 +61,8 @@ export async function runAnalysis(env: Env, input: RunAnalysisInput): Promise<Ru
   const focus = detectFocusArea(merged.technical);
   const heuristicProfile = buildProfile({
     links,
-    technical: merged.technical,
-    soft: merged.soft,
+    technical: withEvidence(merged.technical, 'technical', sources),
+    soft: withEvidence(merged.soft, 'soft', sources),
     sourceCount: sources.length,
     hasResume: Boolean(resumeText),
     resumeChars: resumeText?.length ?? 0,
@@ -82,8 +83,8 @@ export async function runAnalysis(env: Env, input: RunAnalysisInput): Promise<Ru
 
       const candidate = buildProfile({
         links,
-        technical,
-        soft,
+        technical: withEvidence(technical, 'technical', sources),
+        soft: withEvidence(soft, 'soft', sources),
         sourceCount: sources.length,
         hasResume: Boolean(resumeText),
         resumeChars: resumeText?.length ?? 0,
