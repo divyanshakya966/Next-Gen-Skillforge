@@ -24,12 +24,48 @@ export function isSocialLinks(value: unknown): value is SocialLinks {
   );
 }
 
+export function isHttpUrl(value: unknown): value is string {
+  return typeof value === 'string' && /^https?:\/\/\S+$/i.test(value);
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || isString(value);
+}
+
+function isRepoEvidence(value: unknown): boolean {
+  return isObject(value)
+    && isString(value.name)
+    && isOptionalString(value.description)
+    && isOptionalString(value.language)
+    && isStringArray(value.topics)
+    && typeof value.fork === 'boolean'
+    && typeof value.stars === 'number'
+    && typeof value.forks === 'number';
+}
+
+// Clients can post profiles back, so evidence links are checked here too.
+function isSkillEvidence(value: unknown): boolean {
+  return isObject(value)
+    && isString(value.source)
+    && ['artifact', 'activity', 'writing', 'claim'].includes(value.kind as string)
+    && isString(value.excerpt)
+    && isOptionalString(value.title)
+    && (value.url === undefined || isHttpUrl(value.url))
+    && isOptionalString(value.observedAt)
+    && (value.tags === undefined || isStringArray(value.tags))
+    && (value.repo === undefined || isRepoEvidence(value.repo));
+}
+
 export function isSkillDataArray(value: unknown): boolean {
   return Array.isArray(value)
     && value.every((item) => isObject(item)
       && isString(item.skill)
       && typeof item.value === 'number'
-      && typeof item.fullMark === 'number');
+      && typeof item.fullMark === 'number'
+      && isOptionalString(item.id)
+      && (item.category === undefined || item.category === 'technical' || item.category === 'soft')
+      && (item.evidence === undefined
+        || (Array.isArray(item.evidence) && item.evidence.every(isSkillEvidence))));
 }
 
 export function isJobRecommendationArray(value: unknown): boolean {

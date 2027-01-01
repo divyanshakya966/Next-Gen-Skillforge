@@ -1,8 +1,11 @@
+import type { SkillEvidence } from '../../lib/types';
+
 export interface DetectedSkill {
   name: string;
   count: number;
   sources: string[];
   score: number;
+  evidence?: SkillEvidence[];
 }
 
 const TECHNICAL_KEYWORDS: Record<string, string[]> = {
@@ -68,14 +71,52 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function countOccurrences(haystack: string, needle: string): number {
+function keywordPattern(needle: string): RegExp | null {
   const escaped = escapeRegExp(needle.trim());
-  if (!escaped) return 0;
+  if (!escaped) return null;
   // Leading boundary excludes '.' so short aliases (e.g. "js") don't match
   // inside dotted names like "node.js"; trailing boundary allows '.' so
   // sentence-final keywords ("Docker.") still count.
-  const matches = haystack.match(new RegExp(`(^|[^a-z0-9+#.])${escaped}([^a-z0-9+#]|$)`, 'g'));
-  return matches ? matches.length : 0;
+  return new RegExp(`(^|[^a-z0-9+#.])${escaped}([^a-z0-9+#]|$)`, 'g');
+}
+
+function countOccurrences(haystack: string, needle: string): number {
+  const pattern = keywordPattern(needle);
+  return pattern ? haystack.match(pattern)?.length ?? 0 : 0;
+}
+
+/** Position of the first keyword for a dictionary skill in `text`, or -1. */
+export function findSkillMention(text: string, name: string, category: 'technical' | 'soft'): number {
+  const aliases = (category === 'technical' ? TECHNICAL_KEYWORDS : SOFT_KEYWORDS)[name] ?? [];
+  const lower = ` ${text.toLowerCase()} `;
+  let first = -1;
+  for (const alias of aliases) {
+    const match = keywordPattern(alias)?.exec(lower);
+    if (!match) continue;
+    // Minus one for the space padded onto the front of `lower`.
+    const at = match.index + match[1].length - 1;
+    if (first < 0 || at < first) first = at;
+  }
+  return first;
+}
+
+const idKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9+]/g, '');
+
+// The AI path rewrites some names (drops "#" and "/", turns "vuejs" into
+// "Vue.js"), so ids are looked up by a punctuation-free key first.
+const CANONICAL_BY_KEY = new Map(
+  [...Object.keys(TECHNICAL_KEYWORDS), ...Object.keys(SOFT_KEYWORDS)].map((name) => [idKey(name), name]),
+);
+CANONICAL_BY_KEY.set('vuejs', 'Vue');
+
+/** Stable slug for a skill name. Changing an existing id breaks stored profiles. */
+export function skillId(name: string): string {
+  return (CANONICAL_BY_KEY.get(idKey(name)) ?? name)
+    .toLowerCase()
+    .replace(/\+/g, '-plus')
+    .replace(/#/g, '-sharp')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 }
 
 function scoreFromCount(count: number, maxCount: number): number {

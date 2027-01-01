@@ -3,9 +3,9 @@ import { isUserProfile } from './validate';
 
 export const MAX_HISTORY = 10;
 
-// Each entry keeps its full profile so it can be restored. Profiles are a few
-// KB each, so ten of them stay far below the KV value and D1 row limits; this
-// cap is only a safety net against unusually large profiles.
+// Each entry keeps its full profile so it can be restored. Skill evidence is
+// bounded (see engine/evidence.ts) but can make a profile tens of KB; past this
+// cap the oldest entries are dropped to stay within the KV and D1 limits.
 const MAX_HISTORY_BYTES = 1_000_000;
 
 /** Adds an analysis to the front of the history (newest first, max 10). */

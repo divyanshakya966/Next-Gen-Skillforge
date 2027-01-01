@@ -2,11 +2,12 @@ import type {
   JobRecommendation,
   LearningPathItem,
   LearningResource,
+  SkillCategory,
   SkillData,
   SocialLinks,
   UserProfile,
 } from '../../lib/types';
-import type { DetectedSkill } from './skills';
+import { skillId, type DetectedSkill } from './skills';
 
 export type FocusArea = 'frontend' | 'backend' | 'fullstack' | 'devops' | 'data' | 'mobile' | 'general';
 
@@ -46,8 +47,15 @@ export function detectFocusArea(technical: DetectedSkill[]): FocusArea {
   return best;
 }
 
-export function toSkillData(detected: DetectedSkill[]): SkillData[] {
-  return detected.map((skill) => ({ skill: skill.name, value: skill.score, fullMark: 100 }));
+export function toSkillData(detected: DetectedSkill[], category: SkillCategory): SkillData[] {
+  return detected.map((skill) => ({
+    skill: skill.name,
+    value: skill.score,
+    fullMark: 100,
+    id: skillId(skill.name),
+    category,
+    ...(skill.evidence && { evidence: skill.evidence }),
+  }));
 }
 
 const FOCUS_LABEL: Record<FocusArea, string> = {
@@ -428,8 +436,8 @@ export interface BuildProfileInput {
 export function buildProfile(input: BuildProfileInput): UserProfile {
   const { links, technical, soft, sourceCount, hasResume, resumeChars, focus } = input;
 
-  const technicalSkills = toSkillData(technical);
-  const softSkills = toSkillData(soft);
+  const technicalSkills = toSkillData(technical, 'technical');
+  const softSkills = toSkillData(soft, 'soft');
   const topSkills = [...technical, ...soft].sort((a, b) => b.score - a.score).slice(0, 6).map((s) => s.name);
 
   const technicalAvg = technicalSkills.length
