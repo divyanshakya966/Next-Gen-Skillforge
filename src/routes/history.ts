@@ -3,6 +3,7 @@ import { makeSessionCookie, type Env } from '../session';
 import { persistSession } from '../store';
 import { summarizeHistory } from '../history';
 import { linkSignature, isUserProfile } from '../validate';
+import { compareProfiles, isComparable } from '../../lib/compare';
 import type { SocialLinks, DashboardSessionData } from '../types';
 
 const app = new Hono<{
@@ -12,6 +13,32 @@ const app = new Hono<{
 
 app.get('/', (c) => {
   return c.json({ history: summarizeHistory(c.get('session')) });
+});
+
+app.get('/compare', (c) => {
+  const history = c.get('session').analysisHistory ?? [];
+  const parseIndex = (raw: string | undefined) =>
+    raw && /^\d+$/.test(raw) && Number(raw) < history.length ? Number(raw) : null;
+
+  const baseline = parseIndex(c.req.query('baseline'));
+  const latest = parseIndex(c.req.query('latest'));
+  if (baseline === null || latest === null || baseline === latest) {
+    return c.json({ error: 'Choose two different history entries.' }, 400);
+  }
+
+  const before = history[baseline];
+  const after = history[latest];
+  if (!isComparable(before?.profile) || !isComparable(after?.profile)) {
+    return c.json({ error: 'One of these history entries cannot be compared.' }, 400);
+  }
+
+  // Only the computed diff leaves the server, not the stored profiles.
+  return c.json({
+    comparison: compareProfiles(before.profile, after.profile, {
+      baseline: { createdAt: before.createdAt ?? null },
+      latest: { createdAt: after.createdAt ?? null },
+    }),
+  });
 });
 
 app.post('/restore', async (c) => {
