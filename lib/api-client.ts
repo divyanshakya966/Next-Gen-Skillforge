@@ -1,7 +1,8 @@
 async function handleResponse(response: Response): Promise<unknown> {
   if (!response.ok) {
     const errorBody = await response.json().catch(() => ({ error: 'Request failed' }));
-    throw new Error(errorBody.error || `Request failed with status ${response.status}`);
+    const message = errorBody.error || `Request failed with status ${response.status}`;
+    throw Object.assign(new Error(message), { status: response.status });
   }
   const contentType = response.headers.get('content-type') || '';
   if (contentType.includes('application/pdf')) {

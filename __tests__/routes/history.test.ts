@@ -161,8 +161,10 @@ describe('POST /api/session/history/restore', () => {
 });
 
 describe('GET /api/session/history/compare', () => {
+  // Entry 0 is the newer save (n = 2), entry 1 the older one (n = 1).
+  const savedAt = `baselineAt=${makeAnalysis(1).createdAt}&latestAt=${makeAnalysis(2).createdAt}`;
   const compare = (query: string) =>
-    app.request(`/api/session/history/compare?${query}`, {}, env);
+    app.request(`/api/session/history/compare?${query}&${savedAt}`, {}, env);
 
   beforeEach(() => {
     addToHistory(session, makeAnalysis(1));
@@ -191,6 +193,11 @@ describe('GET /api/session/history/compare', () => {
     'baseline=a&latest=0',
   ])('rejects "%s" with 400', async (query) => {
     expect((await compare(query)).status).toBe(400);
+  });
+
+  it('returns 409 when another save has shifted the selected indexes', async () => {
+    addToHistory(session, makeAnalysis(3));
+    expect((await compare('baseline=1&latest=0')).status).toBe(409);
   });
 
   it('compares a legacy entry that is missing newer fields', async () => {

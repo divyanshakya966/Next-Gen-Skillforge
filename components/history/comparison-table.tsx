@@ -24,7 +24,10 @@ function ratedRows(changes: RatedChanges | null): Row[] | null {
       name: s.name, before: s.value ?? 'Listed', after: NONE, change: 'Removed',
     })),
     ...changes.changed.map((s) => ({
-      name: s.name, before: s.before, after: s.after, change: formatDelta(s.delta),
+      name: s.name,
+      before: s.before ?? 'Not recorded',
+      after: s.after ?? 'Not recorded',
+      change: formatDelta(s.delta),
     })),
   ];
 }

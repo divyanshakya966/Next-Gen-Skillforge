@@ -73,7 +73,21 @@ describe('compareProfiles', () => {
       { technicalSkills: [null, {}, { skill: 'Go' }] },
       { technicalSkills: [skill('Go', 50)] },
     );
-    expect(diff.technicalSkills).toEqual({ added: [], removed: [], changed: [] });
+    expect(diff.technicalSkills).toEqual({
+      added: [],
+      removed: [],
+      changed: [{ name: 'Go', before: null, after: 50, delta: null }],
+    });
+  });
+
+  it('keeps a job with a missing match percentage as unknown', () => {
+    const diff = compareProfiles(
+      { jobRecommendations: [{ title: 'Developer', matchPercentage: 80 }] },
+      { jobRecommendations: [{ title: 'Developer' }] },
+    );
+    expect(diff.jobs?.changed).toEqual([
+      { name: 'Developer', before: 80, after: null, delta: null },
+    ]);
   });
 });
 

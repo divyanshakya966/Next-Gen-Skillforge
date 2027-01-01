@@ -150,36 +150,6 @@ export default function DashboardPage() {
     setComparing(false);
   }, []);
 
-  const runComparison = async (picked: number[]) => {
-    const seq = ++compareSeqRef.current;
-    setComparison(null);
-    setCompareError(null);
-    setComparing(picked.length === 2);
-    if (picked.length !== 2) return;
-    // History is newest first, so the higher index is the earlier snapshot.
-    const [latest, baseline] = [...picked].sort((a, b) => a - b);
-    try {
-      const data = (await apiGet(
-        `/api/session/history/compare?baseline=${baseline}&latest=${latest}`,
-      )) as { comparison: ProfileComparison };
-      if (seq === compareSeqRef.current) setComparison(data.comparison);
-    } catch (error) {
-      if (seq === compareSeqRef.current) {
-        setCompareError(error instanceof Error ? error.message : 'Unable to compare.');
-      }
-    } finally {
-      if (seq === compareSeqRef.current) setComparing(false);
-    }
-  };
-
-  const toggleCompare = (index: number) => {
-    const picked = selected.includes(index)
-      ? selected.filter((i) => i !== index)
-      : [...selected, index].slice(-2);
-    setSelected(picked);
-    runComparison(picked);
-  };
-
   const fetchHistory = useCallback(async () => {
     // Indexes can shift between loads, so an old selection may point elsewhere.
     resetComparison();
@@ -194,6 +164,48 @@ export default function DashboardPage() {
       setHistoryLoading(false);
     }
   }, [resetComparison]);
+
+  const runComparison = async (picked: number[]) => {
+    const seq = ++compareSeqRef.current;
+    setComparison(null);
+    setCompareError(null);
+    setComparing(picked.length === 2);
+    if (picked.length !== 2) return;
+    // History is newest first, so the higher index is the earlier snapshot.
+    const [latest, baseline] = [...picked].sort((a, b) => a - b);
+    const savedAt = (index: number) =>
+      history.find((item) => item.index === index)?.createdAt ?? '';
+    const query = new URLSearchParams({
+      baseline: String(baseline),
+      latest: String(latest),
+      baselineAt: savedAt(baseline),
+      latestAt: savedAt(latest),
+    });
+    try {
+      const data = (await apiGet(
+        `/api/session/history/compare?${query}`,
+      )) as { comparison: ProfileComparison };
+      if (seq === compareSeqRef.current) setComparison(data.comparison);
+    } catch (error) {
+      if (seq === compareSeqRef.current && (error as { status?: number }).status === 409) {
+        toast({ title: 'History changed', description: (error as Error).message });
+        historyHeadingRef.current?.focus();
+        fetchHistory();
+      } else if (seq === compareSeqRef.current) {
+        setCompareError(error instanceof Error ? error.message : 'Unable to compare.');
+      }
+    } finally {
+      if (seq === compareSeqRef.current) setComparing(false);
+    }
+  };
+
+  const toggleCompare = (index: number) => {
+    const picked = selected.includes(index)
+      ? selected.filter((i) => i !== index)
+      : [...selected, index].slice(-2);
+    setSelected(picked);
+    runComparison(picked);
+  };
 
   useEffect(() => {
     fetchSession()

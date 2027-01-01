@@ -16,9 +16,9 @@ export interface NamedValue {
 
 export interface ValueChange {
   name: string;
-  before: number;
-  after: number;
-  delta: number;
+  before: number | null;
+  after: number | null;
+  delta: number | null;
 }
 
 export interface RatedChanges {
@@ -105,12 +105,12 @@ function diffRated(
     const prev = before.get(key);
     if (!prev) {
       changes.added.push(next);
-    } else if (prev.value !== null && next.value !== null && prev.value !== next.value) {
+    } else if (prev.value === null || next.value === null || prev.value !== next.value) {
       changes.changed.push({
         name: next.name,
         before: prev.value,
         after: next.value,
-        delta: next.value - prev.value,
+        delta: prev.value !== null && next.value !== null ? next.value - prev.value : null,
       });
     }
   }

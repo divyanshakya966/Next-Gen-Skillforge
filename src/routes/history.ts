@@ -28,6 +28,13 @@ app.get('/compare', (c) => {
 
   const before = history[baseline];
   const after = history[latest];
+  // A save from another tab shifts the indexes, so check they still point at the same entries.
+  if (
+    c.req.query('baselineAt') !== (before.createdAt ?? '')
+    || c.req.query('latestAt') !== (after.createdAt ?? '')
+  ) {
+    return c.json({ error: 'Your history changed. Select the snapshots again.' }, 409);
+  }
   if (!isComparable(before?.profile) || !isComparable(after?.profile)) {
     return c.json({ error: 'One of these history entries cannot be compared.' }, 400);
   }
