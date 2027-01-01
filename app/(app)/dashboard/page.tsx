@@ -22,7 +22,10 @@ import {
   Sparkles,
   BookOpen,
   History,
+  Check,
 } from 'lucide-react';
+import { describeComparison, type ProfileComparison } from '@/lib/compare';
+import { ComparisonTable } from '@/components/history/comparison-table';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -70,6 +73,10 @@ export default function DashboardPage() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState(false);
   const [restoringIndex, setRestoringIndex] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [comparison, setComparison] = useState<ProfileComparison | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [savedProfile, setSavedProfile] = useState<UserProfile | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -78,6 +85,8 @@ export default function DashboardPage() {
   const [deleting, setDeleting] = useState(false);
 
   const fetchSeqRef = useRef(0);
+  const compareSeqRef = useRef(0);
+  const historyHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const savedProfileRef = useRef<UserProfile | null>(null);
   const clearButtonContainerRef = useRef<HTMLDivElement | null>(null);
   const confirmGroupRef = useRef<HTMLDivElement | null>(null);
@@ -133,7 +142,17 @@ export default function DashboardPage() {
     return true;
   }, []);
 
+  const resetComparison = useCallback(() => {
+    compareSeqRef.current += 1;
+    setSelected([]);
+    setComparison(null);
+    setCompareError(null);
+    setComparing(false);
+  }, []);
+
   const fetchHistory = useCallback(async () => {
+    // Indexes can shift between loads, so an old selection may point elsewhere.
+    resetComparison();
     setHistoryLoading(true);
     setHistoryError(false);
     try {
@@ -144,7 +163,49 @@ export default function DashboardPage() {
     } finally {
       setHistoryLoading(false);
     }
-  }, []);
+  }, [resetComparison]);
+
+  const runComparison = async (picked: number[]) => {
+    const seq = ++compareSeqRef.current;
+    setComparison(null);
+    setCompareError(null);
+    setComparing(picked.length === 2);
+    if (picked.length !== 2) return;
+    // History is newest first, so the higher index is the earlier snapshot.
+    const [latest, baseline] = [...picked].sort((a, b) => a - b);
+    const savedAt = (index: number) =>
+      history.find((item) => item.index === index)?.createdAt ?? '';
+    const query = new URLSearchParams({
+      baseline: String(baseline),
+      latest: String(latest),
+      baselineAt: savedAt(baseline),
+      latestAt: savedAt(latest),
+    });
+    try {
+      const data = (await apiGet(
+        `/api/session/history/compare?${query}`,
+      )) as { comparison: ProfileComparison };
+      if (seq === compareSeqRef.current) setComparison(data.comparison);
+    } catch (error) {
+      if (seq === compareSeqRef.current && (error as { status?: number }).status === 409) {
+        toast({ title: 'History changed', description: (error as Error).message });
+        historyHeadingRef.current?.focus();
+        fetchHistory();
+      } else if (seq === compareSeqRef.current) {
+        setCompareError(error instanceof Error ? error.message : 'Unable to compare.');
+      }
+    } finally {
+      if (seq === compareSeqRef.current) setComparing(false);
+    }
+  };
+
+  const toggleCompare = (index: number) => {
+    const picked = selected.includes(index)
+      ? selected.filter((i) => i !== index)
+      : [...selected, index].slice(-2);
+    setSelected(picked);
+    runComparison(picked);
+  };
 
   useEffect(() => {
     fetchSession()
@@ -159,11 +220,11 @@ export default function DashboardPage() {
     try {
       await apiPost('/api/session/history/restore', { index });
       router.push('/analysis');
-    } catch {
+    } catch (error) {
       setRestoringIndex(null);
       toast({
         title: 'Restore failed',
-        description: 'Unable to load that analysis.',
+        description: error instanceof Error ? error.message : 'Unable to load that analysis.',
         variant: 'destructive',
       });
     }
@@ -529,12 +590,23 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <Card className="mb-8">
+      <Card className="mt-6 mb-8">
         <CardHeader className="pb-4">
-          <h2 id="history-heading" className="text-lg font-bold flex items-center gap-2">
+          <h2
+            id="history-heading"
+            ref={historyHeadingRef}
+            tabIndex={-1}
+            className="text-lg font-bold flex items-center gap-2"
+          >
             <History className="h-5 w-5" />
             History
           </h2>
+          <p id="history-description" className="text-sm text-muted-foreground">
+            Only your 10 most recent analyses are kept.{' '}
+            {history.length === 1
+              ? 'Comparing needs two snapshots, so run another analysis first.'
+              : 'Select Compare on two of them to see what changed.'}
+          </p>
         </CardHeader>
         <CardContent className="pt-0">
           {historyLoading ? (
@@ -548,12 +620,15 @@ export default function DashboardPage() {
             </div>
           ) : history.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No past analyses yet. Your last 10 analyses will show up here.
+              No past analyses yet. Your analyses will show up here.
             </p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ol className="divide-y divide-border">
               {history.map((item) => (
-                <li key={item.index} className="flex items-center justify-between gap-4 py-3">
+                <li
+                  key={item.index}
+                  className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                >
                   <div className="min-w-0">
                     <p className="text-sm font-medium flex items-center gap-2">
                       <span title={formatHistoryDate(item.createdAt)}>
@@ -573,19 +648,84 @@ export default function DashboardPage() {
                       {item.jobMatches} job matches
                     </p>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleRestore(item.index)}
-                    disabled={restoringIndex !== null}
-                    isLoading={restoringIndex === item.index}
-                    aria-label={`View analysis from ${formatRelativeTime(item.createdAt)}`}
-                  >
-                    View
-                  </Button>
+                  <div className="flex shrink-0 gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleRestore(item.index)}
+                      disabled={restoringIndex !== null}
+                      isLoading={restoringIndex === item.index}
+                      aria-label={`View analysis from ${formatRelativeTime(item.createdAt)}`}
+                    >
+                      View
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={selected.includes(item.index) ? 'secondary' : 'outline'}
+                      onClick={() => toggleCompare(item.index)}
+                      disabled={history.length < 2}
+                      aria-pressed={selected.includes(item.index)}
+                      aria-describedby="history-description"
+                      aria-label={`Compare analysis from ${formatHistoryDate(item.createdAt)}`}
+                    >
+                      {selected.includes(item.index) && (
+                        <Check className="mr-1 h-3 w-3" aria-hidden="true" />
+                      )}
+                      Compare
+                    </Button>
+                  </div>
                 </li>
               ))}
-            </ul>
+            </ol>
+          )}
+          {history.length > 1 && (
+            <div className="mt-4 border-t border-border pt-4">
+              <div role="status" className="text-sm">
+                {compareError ? (
+                  <p>{compareError}</p>
+                ) : comparing ? (
+                  <p className="text-muted-foreground">Comparing...</p>
+                ) : comparison ? (
+                  <>
+                    <p className="font-medium">
+                      From {formatHistoryDate(comparison.baseline.createdAt)} to{' '}
+                      {formatHistoryDate(comparison.latest.createdAt)}
+                    </p>
+                    <p>{describeComparison(comparison)}</p>
+                  </>
+                ) : (
+                  <p className="text-muted-foreground">
+                    {selected.length === 1
+                      ? '1 of 2 selected. Select one more to compare.'
+                      : 'No snapshots selected.'}
+                  </p>
+                )}
+              </div>
+              {compareError && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 mr-2"
+                  onClick={() => runComparison(selected)}
+                >
+                  Retry comparison
+                </Button>
+              )}
+              {selected.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="mt-2"
+                  onClick={() => {
+                    resetComparison();
+                    historyHeadingRef.current?.focus();
+                  }}
+                >
+                  Clear selection
+                </Button>
+              )}
+              {comparison && <ComparisonTable comparison={comparison} />}
+            </div>
           )}
         </CardContent>
       </Card>

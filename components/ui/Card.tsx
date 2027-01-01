@@ -19,11 +19,12 @@ interface CardHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
   description?: string;
 }
 
-export function CardHeader({ className, title, description, ...props }: CardHeaderProps) {
+export function CardHeader({ className, title, description, children, ...props }: CardHeaderProps) {
   return (
     <div className={cn('flex flex-col space-y-1.5 p-6', className)} {...props}>
       {title && <h3 className="text-2xl font-semibold">{title}</h3>}
       {description && <p className="text-sm text-muted-foreground">{description}</p>}
+      {children}
     </div>
   );
 }

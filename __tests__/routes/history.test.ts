@@ -160,6 +160,66 @@ describe('POST /api/session/history/restore', () => {
   });
 });
 
+describe('GET /api/session/history/compare', () => {
+  // Entry 0 is the newer save (n = 2), entry 1 the older one (n = 1).
+  const savedAt = `baselineAt=${makeAnalysis(1).createdAt}&latestAt=${makeAnalysis(2).createdAt}`;
+  const compare = (query: string) =>
+    app.request(`/api/session/history/compare?${query}&${savedAt}`, {}, env);
+
+  beforeEach(() => {
+    addToHistory(session, makeAnalysis(1));
+    addToHistory(session, makeAnalysis(2));
+    (session.analysisHistory![0].profile as any).aiSummary.atsScore = 55;
+  });
+
+  it('returns the computed diff and no profiles', async () => {
+    const res = await compare('baseline=1&latest=0');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(Object.keys(body)).toEqual(['comparison']);
+    expect(body.comparison.scores[1]).toEqual({ label: 'ATS score', before: 60, after: 55, delta: -5 });
+    expect(body.comparison.baseline.createdAt).toBe(makeAnalysis(1).createdAt);
+    expect(JSON.stringify(body)).not.toContain('github.com');
+    expect(JSON.stringify(body)).not.toContain('Overview');
+  });
+
+  it.each([
+    '',
+    'baseline=0',
+    'baseline=0&latest=0',
+    'baseline=0&latest=2',
+    'baseline=-1&latest=0',
+    'baseline=1.5&latest=0',
+    'baseline=a&latest=0',
+  ])('rejects "%s" with 400', async (query) => {
+    expect((await compare(query)).status).toBe(400);
+  });
+
+  it('returns 409 when another save has shifted the selected indexes', async () => {
+    addToHistory(session, makeAnalysis(3));
+    expect((await compare('baseline=1&latest=0')).status).toBe(409);
+  });
+
+  it('compares a legacy entry that is missing newer fields', async () => {
+    session.analysisHistory![1].profile = { aiSummary: { atsScore: 40 } };
+    const res = await compare('baseline=1&latest=0');
+    expect(res.status).toBe(200);
+    const { comparison } = (await res.json()) as any;
+    expect(comparison.scores[1].delta).toBe(15);
+    expect(comparison.technicalSkills).toBeNull();
+  });
+
+  it('rejects a corrupt entry with 400', async () => {
+    session.analysisHistory![1].profile = 'garbage';
+    expect((await compare('baseline=1&latest=0')).status).toBe(400);
+  });
+
+  it('only reads the history of the current session', async () => {
+    session = {};
+    expect((await compare('baseline=1&latest=0')).status).toBe(400);
+  });
+});
+
 describe('DELETE /api/session/analysis', () => {
   it('clears the current analysis but keeps the history', async () => {
     addToHistory(session, makeAnalysis(1));
