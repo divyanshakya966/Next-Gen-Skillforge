@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/components/ui/toast';
+import { SkipLink } from '@/components/layout/skip-link';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
@@ -28,7 +29,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="light">
+    <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -46,6 +47,7 @@ export default function RootLayout({
         />
       </head>
       <body className={`${inter.variable} antialiased min-h-screen bg-background text-foreground`}>
+        <SkipLink />
         <ToastProvider />
         {children}
       </body>

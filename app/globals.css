@@ -140,6 +140,44 @@
   button {
     font-family: inherit;
   }
+  /* Skip navigation link */
+  .skip-link {
+    position: fixed;
+    top: 1rem;
+    left: 1rem;
+    z-index: 9999;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.7rem 1rem;
+    border: 1px solid hsl(var(--primary));
+    border-radius: 0.5rem;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    font-size: 0.875rem;
+    font-weight: 600;
+    box-shadow: 0 4px 12px hsl(222 47% 11% / 0.15);
+    transform: translateY(calc(-100% - 1.5rem));
+    transition: transform 150ms ease;
+  }
+
+  .skip-link:focus {
+    transform: translateY(0);
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+  /* Visible keyboard focus indicators */
+  main:focus,
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [role='button']:focus-visible,
+  [role='link']:focus-visible,
+  [tabindex='0']:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

@@ -8,7 +8,13 @@ export default function AppLayout({
   return (
     <>
       <Sidebar />
-      <div className="md:pl-64 min-h-screen">{children}</div>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="md:pl-64 min-h-screen"
+      >
+        {children}
+      </main>
     </>
   );
 }
