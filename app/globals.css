@@ -140,6 +140,71 @@
   button {
     font-family: inherit;
   }
+  /* Skip navigation link */
+  .skip-link-bar {
+    position: relative;
+    z-index: 30;
+    height: 0;
+    overflow: hidden;
+    background: hsl(var(--background));
+    border-bottom: 0 solid hsl(var(--border));
+  }
+
+  .skip-link-bar:focus-within {
+    height: auto;
+    overflow: visible;
+    padding: 0.75rem 1rem;
+    border-bottom-width: 1px;
+  }
+
+  body:has(aside) .skip-link-bar:focus-within {
+    padding-left: 4.25rem;
+  }
+
+  @media (min-width: 768px) {
+    body:has(aside) .skip-link-bar:focus-within {
+      margin-left: 16rem;
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+    }
+  }
+
+  .skip-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid hsl(var(--primary));
+    border-radius: 0.5rem;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  a.skip-link:hover,
+  a.skip-link:focus,
+  a.skip-link:focus-visible {
+    color: hsl(var(--primary-foreground));
+  }
+
+  .skip-link:focus,
+  .skip-link:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+  /* Visible keyboard focus indicators */
+  main:focus,
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [role='button']:focus-visible,
+  [role='link']:focus-visible,
+  [tabindex='0']:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
