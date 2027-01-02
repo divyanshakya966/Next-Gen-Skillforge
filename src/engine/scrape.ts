@@ -1,5 +1,6 @@
 import type { SocialLinks } from '../types';
 import type { SkillEvidence } from '../../lib/types';
+import { MAX_API_BYTES, MAX_PAGE_BYTES, safeFetch } from './safe-fetch';
 
 /** One quotable unit inside a source: a repo, an article, a bio. */
 export interface SourceItem extends Omit<SkillEvidence, 'source' | 'excerpt'> {
@@ -21,21 +22,8 @@ export interface ScrapeWarning {
   reason: string;
 }
 
-const SCRAPE_HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (compatible; SkillforgeBot/1.0; +https://next-gen-skillforge.workers.dev)',
-  Accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
-};
-
-const FETCH_TIMEOUT_MS = 9000;
-
-async function fetchWithTimeout(url: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(url, {
-    ...init,
-    headers: { ...SCRAPE_HEADERS, ...(init.headers ?? {}) },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-}
+/** For the fixed GitHub and Dev.to APIs, where half a JSON reply is useless. */
+const fetchApi = (url: string) => safeFetch(url, { maxBytes: MAX_API_BYTES, onTooLarge: 'reject' });
 
 export function stripHtml(html: string): string {
   return html
@@ -72,15 +60,15 @@ async function scrapeGitHub(url: string): Promise<ScrapedSource> {
   const username = usernameFromUrl(url, 'github.com');
   if (!username) throw new Error('Not a GitHub profile URL');
 
-  const profileResp = await fetchWithTimeout(`https://api.github.com/users/${encodeURIComponent(username)}`);
+  const profileResp = await fetchApi(`https://api.github.com/users/${encodeURIComponent(username)}`);
   if (!profileResp.ok) throw new Error(`GitHub profile fetch failed (${profileResp.status})`);
-  const profile = await profileResp.json() as Record<string, unknown>;
+  const profile = JSON.parse(profileResp.text) as Record<string, unknown>;
 
-  const reposResp = await fetchWithTimeout(
+  const reposResp = await fetchApi(
     `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&sort=updated`,
   );
   const repos = reposResp.ok
-    ? ((await reposResp.json()) as Array<Record<string, unknown>>)
+    ? (JSON.parse(reposResp.text) as Array<Record<string, unknown>>)
     : [];
 
   const repoParts = repos.slice(0, 40).map((repo) => {
@@ -149,9 +137,9 @@ async function scrapeDevTo(url: string): Promise<ScrapedSource> {
   const username = usernameFromUrl(url, 'dev.to');
   if (!username) throw new Error('Not a Dev.to profile URL');
 
-  const response = await fetchWithTimeout(`https://dev.to/api/articles?username=${encodeURIComponent(username)}&per_page=20`);
+  const response = await fetchApi(`https://dev.to/api/articles?username=${encodeURIComponent(username)}&per_page=20`);
   if (!response.ok) throw new Error(`Dev.to fetch failed (${response.status})`);
-  const articles = await response.json() as Array<Record<string, unknown>>;
+  const articles = JSON.parse(response.text) as Array<Record<string, unknown>>;
 
   const parts = articles.flatMap((article) => [
     String(article.title ?? ''),
@@ -180,9 +168,10 @@ async function scrapeDevTo(url: string): Promise<ScrapedSource> {
 }
 
 async function scrapeGeneric(url: string, source: string): Promise<ScrapedSource> {
-  const response = await fetchWithTimeout(url);
+  // A large page is still worth reading, so it is cut short instead of refused.
+  const response = await safeFetch(url, { maxBytes: MAX_PAGE_BYTES, onTooLarge: 'truncate' });
   if (!response.ok) throw new Error(`Fetch failed (${response.status})`);
-  const html = await response.text();
+  const html = response.text;
 
   const title = extractTitle(html);
   const description = extractMeta(html, /<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i)

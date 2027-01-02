@@ -81,6 +81,7 @@ next-gen-skillforge/
 │   ├── engine/          # Analysis engine
 │   │   ├── index.ts     # Orchestrator (sources -> skills -> optional AI -> profile)
 │   │   ├── scrape.ts    # GitHub/Dev.to/generic link scraping
+│   │   ├── safe-fetch.ts # Checked outbound requests (address, redirects, time, size)
 │   │   ├── skills.ts    # Skill keyword dictionaries + detection
 │   │   └── build.ts     # Deterministic profile/summary/jobs/learning builder
 │   └── routes/          # API route handlers
